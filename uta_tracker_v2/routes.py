@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from MMM_uvx_schedule.uta_tracker_v2.stops import Stop
+from stops import Stop
 
 @dataclass(order = True)
 class Route():

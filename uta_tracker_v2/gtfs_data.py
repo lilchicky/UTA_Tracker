@@ -11,8 +11,8 @@ from uta_logger import UTALogger
 from zoneinfo import ZoneInfo
 from datetime import timezone, datetime
 from util import parse_service_time
-from MMM_uvx_schedule.uta_tracker_v2.routes import Route, Trip
-from MMM_uvx_schedule.uta_tracker_v2.stops import Stop
+from routes import Route, Trip
+from stops import Stop
 
 class GtfsLoadError(Exception):
     '''Exception to be thrown if GTFSData fails to be created for whatever reason.'''
