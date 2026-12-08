@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from datetime import timezone, datetime
 from util import parse_service_time
 from routes import Route, Trip
-from stops import Stop
+from stops import Stop, LiveStop
 
 class GtfsLoadError(Exception):
     '''Exception to be thrown if GTFSData fails to be created for whatever reason.'''
@@ -124,14 +124,14 @@ class GTFSData:
                 
         return at
     
-    def active_trips(self, trips: list, trip_update_url: str, vehicles_url: str) -> list:
+    def active_trips(self, trips: list[Trip], trip_update_url: str, vehicles_url: str) -> list:
         '''Retrieve data about all currently active trips, such as stop arrival/end time.'''
         if not trips:
             return []
         
         def get_protobuf_data(url: str) -> gtfs_realtime_pb2.FeedEntity:
             try:
-                pb = requests.get(url = url, timeout = 40)
+                pb = requests.get(url = url, timeout = 80)
                 pb.raise_for_status()
                 
             except requests.HTTPError as e:
@@ -167,11 +167,11 @@ class GTFSData:
             vehicle_data.append({"trip_id": entity.vehicle.trip.trip_id})
             
         updated_trips = pd.DataFrame(update_data, columns = ["trip_id", "stop_sequence", "new_arrival_time", "new_departure_time"])
-        updated_vehicles = pd.DataFrame(vehicle_data, columns = ["trip_id"])
-        return updated_trips
-        updated_trips = updated_trips[updated_trips.trip_id.isin(updated_vehicles.trip_id.unique())]
-        
-        return updated_vehicles
+            
+        # updated_vehicles = pd.DataFrame(vehicle_data, columns = ["trip_id"])
+        # updated_trips = updated_trips[updated_trips.trip_id.isin(updated_vehicles.trip_id.unique())]
+        # return updated_vehicles
+        return trips
     
     def get_current(self, static_gtfs: pd.DataFrame, trip_update_url: str, vehicles_url: str) -> pd.DataFrame:
         

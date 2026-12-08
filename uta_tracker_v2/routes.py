@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from stops import Stop
+from stops import Stop, LiveStop
 
 @dataclass(order = True)
 class Route():
@@ -17,6 +17,8 @@ class Trip():
     route: Route
     direction: int
     headsign: str
+    
+    live_stops: list = field(default_factory = list[LiveStop])
     
     def __str__(self):
         return f"Trip ID: {self.trip_id} | Route: {str(self.route)} | Headsign/Direction: {self.headsign} / {self.direction}"
