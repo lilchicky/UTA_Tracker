@@ -1,3 +1,5 @@
+import logging
+
 from PyQt6.QtWidgets import (
     QWidget,
     QMainWindow,
@@ -9,8 +11,11 @@ from PyQt6.QtWidgets import (
 
 from widgets import StopInfoWidget, SearchWidget
 from controller import Controller
+from config import LOGGER_NAME
 
 class UTATrackerUI(QMainWindow):
+    LOGGER = logging.getLogger(LOGGER_NAME)
+    
     def __init__(self, controller: Controller, parent = None):
         super().__init__(parent)
         
@@ -65,6 +70,7 @@ class UTATrackerUI(QMainWindow):
         return info
     
     def refresh_data(self):
+        self.LOGGER.info("Refreshing GTFS data...") 
         self.controller.refresh()
         
     def on_refresh_start(self):

@@ -112,7 +112,7 @@ class Controller(QObject):
             self.refresh_succeeded.emit()
 
         elif self._pending_error is not None:
-            self.LOGGER.error(f"Refresh failed: {self._pending_error}")
+            self.LOGGER.error("Refresh failed: %s", self._pending_error)
             self.refresh_failed.emit(self._pending_error)
 
         else:
