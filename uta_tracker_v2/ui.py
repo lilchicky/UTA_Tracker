@@ -75,7 +75,7 @@ class UTATrackerUI(QMainWindow):
     def build_search_pane(self):
         info = QWidget()
         
-        self.route_data = StopInfoWidget()
+        self.route_data = StopInfoWidget(self.controller)
         self.search = SearchWidget(self.controller)
         
         self.search.selected_stop.connect(self.route_data.refresh)

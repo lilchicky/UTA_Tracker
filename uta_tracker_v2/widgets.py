@@ -16,8 +16,10 @@ from controller import Controller
 T = TypeVar("T")
 
 class StopInfoWidget(QWidget):
-    def __init__(self, parent = None):
+    def __init__(self, controller: Controller, parent = None):
         super().__init__(parent)
+        
+        self.controller: Controller = controller
         
         self.setMaximumHeight(200)
         self.setMinimumHeight(200)
@@ -61,8 +63,13 @@ class StopInfoWidget(QWidget):
             self.clear()
             return
         
-        self.route_name.setText(f"Route: {self.current_route.route_name}")
-        self.stop_name.setText(f"Stop: {"N/A" if self.current_stop is None else self.current_stop.stop_name}")
+        self.route_name.setText(f"Route Name: {self.current_route.route_name}")
+        if self.current_stop is not None:
+            departures = self.current_route.find_next_departure(self.current_stop, self.controller.today)
+            self.stop_name.setText(departures)
+            
+        else:
+            self.stop_name.setText(f"Stop: N/A")
         
 class SearchWidget(QWidget):
     selected_stop = pyqtSignal(object, object)
