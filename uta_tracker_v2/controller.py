@@ -51,11 +51,9 @@ class Controller(QObject):
 
     LOGGER = logging.getLogger(LOGGER_NAME)
 
-    data_source = pyqtSignal(DataSource)
-
     refresh_started = pyqtSignal()
     refresh_failed = pyqtSignal(str)
-    refresh_succeeded = pyqtSignal()
+    refresh_succeeded = pyqtSignal(DataSource)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -108,8 +106,7 @@ class Controller(QObject):
         if self._pending_result is not None:
             self.gd = self._pending_result.gd
             self.routes = self._pending_result.routes
-            self.data_source.emit(self._pending_result.source)
-            self.refresh_succeeded.emit()
+            self.refresh_succeeded.emit(self._pending_result.source)
 
         elif self._pending_error is not None:
             self.LOGGER.error("Refresh failed: %s", self._pending_error)
