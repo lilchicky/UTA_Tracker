@@ -6,10 +6,6 @@ from config import (
     UTA_TRIP_UPDATE_URL,
     UTA_VEHICLES_URL
 )
-from util import (
-    get_next_departures,
-    build_departure_string
-)
 
 from stops import Stop
 from ui import ui
@@ -32,7 +28,7 @@ def main():
     
     # Gather all routes
     routes = gd.get_routes()
-    routes.sort()
+    routes.sort(key = lambda x: x.route_name)
     
     # Gather all static trips for all known routes
     gd.populate_route_trips(routes)

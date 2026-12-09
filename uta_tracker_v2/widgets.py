@@ -22,7 +22,7 @@ class StopInfoWidget(QWidget):
         self.setMinimumHeight(200)
         
         self.current_stop: Stop | None = None
-        self.departure_time = None
+        self.current_route: Route | None = None
         
         self.route_name = QLabel()
         self.stop_name = QLabel()
@@ -41,28 +41,30 @@ class StopInfoWidget(QWidget):
         self.clear()
         
     def clear(self):
+        self.current_stop = None
+        self.current_route = None
+        
         self.route_name.setText("Route: N/A")
         self.stop_name.setText("Stop: N/A")
-        
         self.headsign_0.setText("")
         self.headsign_1.setText("")
         
-    def set_stop(self, stop: Stop):
+    def refresh(self, route: Route | None, stop: Stop | None):
+        self.current_route = route
         self.current_stop = stop
-        self.update()
         
-    def update(self):
-        if self.current_stop is None:
+        self.get_content()
+        
+    def get_content(self):
+        if self.current_route is None:
             self.clear()
             return
         
-        stop = self.current_stop
-        
-        self.route_name.setText(f"Route: {stop.route_id}")
-        self.stop_name.setText(f"Stop: {stop.stop_name}")
+        self.route_name.setText(f"Route: {self.current_route.route_name}")
+        self.stop_name.setText(f"Stop: {"N/A" if self.current_stop is None else self.current_stop.stop_name}")
         
 class SearchWidget(QWidget):
-    selected_stop = pyqtSignal(object)
+    selected_stop = pyqtSignal(object, object)
     
     def __init__(self, routes: list[Route], parent = None):
         super().__init__(parent)
@@ -78,8 +80,8 @@ class SearchWidget(QWidget):
         self.refresh()
         
     def init_ui(self):
-        self.setMinimumWidth(150)
-        self.setMaximumWidth(300)
+        self.setMinimumWidth(300)
+        self.setMaximumWidth(550)
         
         self.route_search = QLineEdit()
         self.stop_search = QLineEdit()
@@ -95,6 +97,7 @@ class SearchWidget(QWidget):
         self.route_view.itemClicked.connect(self._route_selected)
         self.route_search.textChanged.connect(self.update_routes)
         
+        self.stop_view.itemClicked.connect(self._stop_selected)
         self.stop_search.textChanged.connect(self.update_stops)
         
         self.stop_view.setEnabled(False)
@@ -152,6 +155,7 @@ class SearchWidget(QWidget):
         
         self.last_stop_search = ""
         
+        self.selected_stop.emit(self.current_route, None)
         QTimer.singleShot(0, lambda: self.populate_stops(route))
         
     def populate_stops(self, route: Route):
@@ -167,7 +171,7 @@ class SearchWidget(QWidget):
         
     def _stop_selected(self, item: QListWidgetItem):
         stop = self.get_item(item, Stop)
-        self.selected_stop.emit(stop)
+        self.selected_stop.emit(self.current_route, stop)
         
     def update_routes(self, search: str):
         self.update_view(self.route_view, self.routes, lambda route: route.route_name, search)

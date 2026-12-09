@@ -148,6 +148,8 @@ class GTFSData:
                     )
                 )
                 
+            route.default_stops.sort(key = lambda x: x.stop_name)
+                
     def static_trips(self, route: Route):
         today = datetime.now(timezone.utc).astimezone(self.agency_tzinfo)
         

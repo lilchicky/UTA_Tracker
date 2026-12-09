@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 
 from widgets import StopInfoWidget, SearchWidget
 from routes import *
+from data_handler import GTFSData
 
 '''
 OSMnx paper citation:
@@ -60,7 +61,7 @@ class UTAUI(QMainWindow):
         self.route_data = StopInfoWidget()
         self.search = SearchWidget(self.routes)
         
-        self.search.selected_stop.connect(self.route_data.update)
+        self.search.selected_stop.connect(self.route_data.refresh)
         
         _layout = QGridLayout(info)
         _layout.addWidget(self.search, 1, 0)
