@@ -3,10 +3,18 @@ import os
 import glob
 
 from pathlib import Path
+from config import (
+    LOGGING_LEVEL,
+    WRITE_LOGS_TO_FILE,
+    LOG_FILE_PREFIX,
+    LOG_FILE_SUFFIX,
+    LOG_FOLDER,
+    MAX_SAVED_LOGS
+)
 
 class UTALogger():
     """Class to create a logger with consistent formatting across scripts."""
-    def __init__(self, logger_name: str, base_log_file_name: str, level, write_logs: bool, log_prefix: str, log_suffix: str, log_folder: str, max_logs: int):
+    def __init__(self, logger_name: str, base_log_file_name: str):
         """
         Init UTALogger
 
@@ -17,26 +25,19 @@ class UTALogger():
         """Base file name to be applied between ''prefix'' and ''suffix'' when creating log files."""
         self.logger_name = logger_name
         """Name of this logger, used to specify what is being ran when logging."""
-        
-        self.logging_level = level
-        self.write_logs = write_logs
-        self.log_prefix = log_prefix
-        self.log_suffix = log_suffix
-        self.log_folder = log_folder
-        self.max_logs = max_logs
 
         self.logger = logging.getLogger(self.logger_name)
-        self.logger.setLevel(self.logging_level)
+        self.logger.setLevel(LOGGING_LEVEL)
 
         _handler = logging.StreamHandler()
-        _handler.setLevel(self.logging_level)
+        _handler.setLevel(LOGGING_LEVEL)
         _handler.setFormatter(self.Formatter())
 
         self.logger.addHandler(_handler)
 
-        if self.write_logs:
-            log_folder = Path(__file__).parent.resolve() / self.log_folder
-            path = f"{log_folder}/{self.log_prefix}{'' if not self.log_prefix else '-'}{self.base_log_file_name}{'' if not self.log_suffix else '-'}{self.log_suffix}.log"
+        if WRITE_LOGS_TO_FILE:
+            log_folder = Path(__file__).parent.resolve() / LOG_FOLDER
+            path = f"{log_folder}/{LOG_FILE_PREFIX}{'' if not LOG_FILE_PREFIX else '-'}{self.base_log_file_name}{'' if not LOG_FILE_SUFFIX else '-'}{LOG_FILE_SUFFIX}.log"
 
             self.logger.info(f"Logging to files has been enabled. Creating log file at {path}")
 
@@ -47,14 +48,14 @@ class UTALogger():
 
     def clean_old_logs(self, folder_path: str) -> None:
         """
-        Remove the oldest logs in the log folder, if number of logs is over [self.max_logs].
+        Remove the oldest logs in the log folder, if number of logs is over [MAX_SAVED_LOGS].
         This will delete any log that contains the base file name at all, not exclusively exact
         matches.
         """
         current_logs = list(filter(os.path.isfile, glob.glob(f"{folder_path}/*{self.base_log_file_name}*.log")))
         current_logs.sort(key = lambda file: os.path.getmtime(file), reverse = True)
 
-        for f in current_logs[self.max_logs:]:
+        for f in current_logs[MAX_SAVED_LOGS:]:
             os.unlink(f)
 
     def build_log_file_handler(self, path, log_folder) -> None:
@@ -62,7 +63,7 @@ class UTALogger():
         log_folder.mkdir(exist_ok = True)
 
         file_handler = logging.FileHandler(path,mode = "w")
-        file_handler.setLevel(self.logging_level)
+        file_handler.setLevel(LOGGING_LEVEL)
         file_handler.setFormatter(logging.Formatter("%(asctime)s[%(name)s][%(levelname)s]: %(message)s"))
 
         self.clean_old_logs(log_folder)

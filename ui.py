@@ -1,163 +1,113 @@
-import os
-import sys
-import osmnx as ox
-import matplotlib.pyplot as plt
-import contextily as cx
-import pandas as pd
+import logging
 
-from datetime import datetime, timezone
-from dotenv import load_dotenv
+from pathlib import Path
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QApplication,
     QWidget,
     QMainWindow,
     QPushButton,
     QGridLayout,
-    QLabel,
     QVBoxLayout,
     QHBoxLayout,
-    QLineEdit,
-    QCompleter
-)
-from PyQt6.QtCore import Qt
-from geopy.geocoders import Nominatim
-
-from gtfs_data import GTFSData, GtfsLoadError
-from uta_widgets import StationInfoWidget, SearchTripsWidget
-from config import (
-    UTA_GTFS_STATIC_URL,
-    UTA_TRIP_UPDATE_URL,
-    UTA_VEHICLES_URL,
-    LOGGER
-)
-from util import (
-    get_next_departures,
-    format_name,
-    WorkerThread
+    QLabel
 )
 
-'''
-OSMnx paper citation:
-Boeing, G. (2025). Modeling and Analyzing Urban Networks and Amenities with OSMnx. Geographical Analysis 57 (4), 567-577. doi:10.1111/gean.70009
-'''
+from widgets import StopInfoWidget, SearchWidget
+from controller import Controller, DataSource
+from config import LOGGER_NAME
 
-load_dotenv()
-CARTO_KEY = os.getenv("CARTO_KEY")
-
-class UTAMapUI(QMainWindow):
+class UTATrackerUI(QMainWindow):
+    LOGGER = logging.getLogger(LOGGER_NAME)
     
-    def __init__(self):
-        super().__init__()
-        self.geocoder = Nominatim(user_agent = "uta_transit_map")
+    def __init__(self, controller: Controller, parent = None):
+        super().__init__(parent)
         
-        self.count = 0
-        self.gd = GTFSData.from_url(UTA_GTFS_STATIC_URL)
-        
-        self.search_routes = self.gd.routes["route_long_name"].apply(lambda x: format_name(x)).unique()
-        self.search_stops = self.gd.stops["stop_name"].apply(lambda x: format_name(x)).unique()
+        self.controller = controller
         
         self.init_ui()
         
     def init_ui(self):
-        self.setWindowTitle("UTA Transit Map")
+        self.setWindowTitle("UTA Transit Tracker")
         self.setGeometry(100, 100, 1200, 800)
+
+        with open(Path(__file__).parent / "ui-style.qss") as f:
+            self.setStyleSheet(f.read())
         
         self.main_pane = QWidget()
-        
-        self.search_pane = QWidget()
-        self.search_pane.setFixedHeight(40)
-        
-        self.info_pane = QWidget()
-        
-        self.info_pane.setLayout(self.build_info_pane())
-        
-        main_layout = QVBoxLayout()
-        main_layout.addWidget(self.info_pane)
-        
-        self.main_pane.setLayout(main_layout)
-        
         self.setCentralWidget(self.main_pane)
+        
+        _layout = QVBoxLayout(self.main_pane)
+        _layout.setContentsMargins(12, 12, 12, 12)
+        _layout.setSpacing(12)
+        
+        self.search_pane = self.build_control_pane()
+        self.info_pane = self.build_search_pane()
+        
+        _layout.addWidget(self.search_pane)
+        _layout.addWidget(self.info_pane)
+        
+    def build_control_pane(self):
+        _control = QWidget()
+        _control.setObjectName("controlPane")
+        _control.setMinimumHeight(64)
+        
+        _layout = QHBoxLayout(_control)
+        _layout.setContentsMargins(16, 8, 16, 8)
+        _layout.setSpacing(12)
+        
+        self.refresh_button = QPushButton("Refresh Data")
+        self.refresh_button.setFixedSize(180, 40)
+        self.refresh_button.clicked.connect(self.refresh_data)
+        
+        self.status = QLabel("Gathering GTFS data...")
+        self.status.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        
+        _layout.addWidget(self.refresh_button)
+        _layout.addStretch()
+        _layout.addWidget(self.status)
+        
+        self.controller.refresh_started.connect(self.on_refresh_start)
+        self.controller.refresh_succeeded.connect(self.on_successful_refresh)
+        self.controller.refresh_failed.connect(self.on_failed_refresh)
+        
+        return _control
     
-    def build_info_pane(self):
-        self.route_data = StationInfoWidget()
-        self.test_search = SearchTripsWidget(self.gd)
-        self.test_search.station_selected.connect(lambda x: self.route_data.update_label(x))
+    def build_search_pane(self):
+        info = QWidget()
         
-        self.refresh = QPushButton("Refresh Static Data")
-        self.refresh.clicked.connect(lambda: self.start_input_thread_work(self.refresh, self.test_search.refresh))
+        self.route_data = StopInfoWidget(self.controller)
+        self.search = SearchWidget(self.controller)
         
-        self.button = QPushButton("test")
-        self.button.clicked.connect(lambda: self.start_input_thread_work(self.button, self.push))
+        self.search.selected_stop.connect(self.route_data.refresh)
         
-        info_layout = QGridLayout()
-        info_layout.addWidget(self.button, 0, 1)
-        info_layout.addWidget(self.route_data, 1, 0)
-        info_layout.addWidget(self.refresh, 0, 2)
-        info_layout.addWidget(self.test_search, 1, 1)
+        _layout = QGridLayout(info)
+        _layout.addWidget(self.search, 1, 0)
+        _layout.addWidget(self.route_data, 1, 1)
         
-        return info_layout
-        
-    def start_input_thread_work(self, button: QPushButton, func: function, *args: any) -> None:
-        thread = WorkerThread(func, *args, parent = self)
-        thread.result_ready.connect(lambda: button.setEnabled(True))
-        thread.finished.connect(thread.deleteLater)
-        thread.start()
-        button.setEnabled(False)
-        
-    def refresh_static_data(self):
-        self.gd.refresh_static_data()
-        self.search_routes = self.gd.routes["route_long_name"].unique().apply(lambda x: format_name(x))
-        self.search_stops = self.gd.stops["stop_name"].unique().apply(lambda x: format_name(x))
-        
-    def push(self):
-        self.count += 1
-        self.button.setText(f"{self.count}")
-            
-    def search(self, route, station):
-        search = self.gd.get_trips_from_name(route)
-                
-        if search is not None:
-            today = datetime.now(timezone.utc).astimezone(self.gd.agency_tzinfo)
-            
-            try:
-                current_times = self.gd.get_current(search, UTA_TRIP_UPDATE_URL, UTA_VEHICLES_URL)
-            except GtfsLoadError as e:
-                LOGGER.critical("Failed to retrieve current protobuf data.")
-                LOGGER.exception(e)
+        return info
     
-            dirs = get_next_departures(
-                current_times, today,
-                station = station, 
-                num_routes = 3
-            )
-    
-            for _, departures in dirs.items():
-                self.route_data.update_label(departures)
-                break
-
-def ui():
-    app = QApplication(sys.argv)
-    window = UTAMapUI()
-    window.show()
-    sys.exit(app.exec())
-
-def test_place(place: str):
-    area = ox.geocode_to_gdf(place)
-    area = area.to_crs(epsg = 3857)
-    fig, ax = plt.subplots(figsize = (12, 12))
-    
-    area.plot(
-        ax = ax,
-        facecolor = "none",
-        edgecolor = "red",
-        linewidth = 2
-    )
-    
-    cx.add_basemap(
-        ax,
-        source = "https://basemaps.cartocdn.com/rastertiles/light_all/{z}/{x}/{y}.png?key=" + CARTO_KEY,
-        attribution = "© OpenStreetMap contributors, © CartoDB"
-    )
-    
-    ax.set_axis_off()
-    plt.show()
+    def refresh_data(self):
+        self.LOGGER.info("Refreshing GTFS data...") 
+        self.controller.refresh()
+        
+    def on_refresh_start(self):
+        self.status.setText("Refreshing GTFS data...")
+        self.route_data.clear()
+        self.main_pane.setEnabled(False)
+        
+    def on_successful_refresh(self, source: DataSource):
+        
+        match source:
+            case DataSource.STATIC:
+                self.status.setText(f"Successfully loaded {len(self.controller.routes)} routes from STATIC data. Live data could not be retrieved.")
+            case DataSource.LIVE:
+                self.status.setText(f"Successfully loaded {len(self.controller.routes)} routes from LIVE data.")
+            case _:
+                self.status.setText(f"Successfully loaded {len(self.controller.routes)} routes.")
+        
+        self.main_pane.setEnabled(True)
+        self.search.refresh()
+        
+    def on_failed_refresh(self, err: str):
+        self.status.setText(f"GTFS data refresh failed: {err}")
+        self.main_pane.setEnabled(True)
