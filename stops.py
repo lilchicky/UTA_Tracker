@@ -3,6 +3,7 @@ from datetime import datetime
 
 @dataclass(order = True)
 class Stop():
+    '''Data describing an instance of a stop along a `Trip`.'''
     stop_sequence: int
     stop_name: str
     route_id: int

@@ -20,7 +20,7 @@ class GTFSLoadError(Exception):
 
 @dataclass
 class GTFSData:
-    _LOGGER = LOGGER = logging.getLogger(LOGGER_NAME)
+    _LOGGER = logging.getLogger(LOGGER_NAME)
     
     agency: pd.DataFrame
     stops: pd.DataFrame
@@ -82,7 +82,11 @@ class GTFSData:
             raise(GTFSLoadError(f"GTFS feed zip file from is missing required {"file" if len(missing_files) == 1 else "files"}: {missing}"))
     
     def _get_all_stops(self, trips: iter[Trip]) -> pd.DataFrame:
-        '''Retrieve a dataframe of info for all existing stops.'''
+        '''
+        Retrieve a dataframe of info for all existing stops.
+        Merges stops with duplicate stop names, and adds their unique stop_ids to a list connected to that stop name.
+        '''
+        
         stops_by_trip = self.stop_times.loc[
             self.stop_times.trip_id.isin(trips),
             ["trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"]
@@ -122,7 +126,7 @@ class GTFSData:
         return [Route(int(route.route_id), route.route_long_name) for route in self.routes.itertuples(index = False)]
     
     def populate_route_trips(self, routes: list[Route]):
-        '''Returns a list of all listed trips in the static GTFS data.'''
+        '''Adds all listed trips in the static GTFS data to the route with a matching route ID, for all routes in `routes`.'''
         route_by_id = {route.route_id: route for route in routes}
         
         for trip in self.trips.itertuples(index = False):
@@ -132,6 +136,7 @@ class GTFSData:
                 route.trips.append(Trip(trip.trip_id, route.route_id, trip.direction_id, trip.trip_headsign))
                 
     def populate_route_default_stops(self, routes: list[Route]):
+        '''Populate all unique stops ("default" stops) for each route in `routes`.'''
         for route in routes:
             trips = set([trip.trip_id for trip in route.trips if trip.route_id == route.route_id])
             if not trips:
@@ -152,6 +157,10 @@ class GTFSData:
             route.default_stops.sort(key = lambda x: x.stop_name)
                 
     def static_trips(self, route: Route):
+        '''
+        For every trip in `route`, add a new `Stop` object for all stops listed under that trip's trip ID.
+        Pulls stops attached to a trip ID from the static GTFS data, not live data.
+        '''
         today = datetime.now(timezone.utc).astimezone(self.agency_tzinfo)
         
         trips = {trip.trip_id: trip for trip in route.trips}
@@ -184,8 +193,12 @@ class GTFSData:
                 )
             )
     
+    # UTA protobuf feed down, so this code is currently non functional/outdated
     def active_trips(self, trips: list[Trip], trip_update_url: str, vehicles_url: str) -> list:
-        '''Retrieve data about all currently active trips, such as stop arrival/end time.'''
+        '''
+        For every trip in `route`, add a new `Stop` object for all stops listed under that trip's trip ID.
+        Attempts to pull data from the live protobuf feed, throws `GTFSLoadError` if unsuccessful.
+        '''
         if not trips:
             return []
         
@@ -232,59 +245,3 @@ class GTFSData:
         # updated_trips = updated_trips[updated_trips.trip_id.isin(updated_vehicles.trip_id.unique())]
         # return updated_vehicles
         return trips
-    
-    def get_current(self, static_gtfs: pd.DataFrame, trip_update_url: str, vehicles_url: str) -> pd.DataFrame:
-        
-        if static_gtfs.empty:
-            return static_gtfs
-    
-        def get_protobuf_data(url: str) -> gtfs_realtime_pb2.FeedEntity:
-            try:
-                pb = requests.get(url = url)
-                pb.raise_for_status()
-                
-            except requests.HTTPError as e:
-                raise(GTFSLoadError(f"Failed to retrieve protobuf data from [{url}]: Response {pb.status_code}"))
-
-            feed = gtfs_realtime_pb2.FeedMessage()
-            feed.ParseFromString(pb.content)
-
-            return feed
-
-        update_feed = get_protobuf_data(trip_update_url)
-        vehicle_feed = get_protobuf_data(vehicles_url)
-
-        update_data = []
-        vehicle_data = []
-
-        for entity in update_feed.entity:
-            if not entity.HasField("trip_update"):
-                continue
-            
-            for update in entity.trip_update.stop_time_update:
-                update_data.append({
-                    "trip_id": int(entity.trip_update.trip.trip_id), 
-                    "stop_sequence": int(update.stop_sequence), 
-                    "new_arrival_time": datetime.fromtimestamp(update.arrival.time, self.agency_tzinfo), 
-                    "new_departure_time": datetime.fromtimestamp(update.departure.time, self.agency_tzinfo)
-                })
-
-        for entity in vehicle_feed.entity:
-            if not entity.HasField("vehicle"):
-                continue
-
-            vehicle_data.append({"trip_id": entity.vehicle.trip.trip_id})
-
-        updated_trips = pd.DataFrame(update_data, columns = ["trip_id", "stop_sequence", "new_arrival_time", "new_departure_time"])
-        updated_vehicles = pd.DataFrame(vehicle_data, columns = ["trip_id"])
-
-        updated_trips = updated_trips[updated_trips.trip_id.isin(updated_vehicles.trip_id.unique())]
-
-        all_trips = pd.merge(
-            static_gtfs,
-            updated_trips,
-            on = ["trip_id", "stop_sequence"],
-            how = "left"
-        )
-
-        return all_trips

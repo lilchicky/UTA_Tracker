@@ -10,16 +10,23 @@ from config import UTA_GTFS_STATIC_URL, LOGGER_NAME
 from routes import Route
 
 class DataSource(Enum):
+    '''Whether stop data was populated with live or static data, depending on if protobuf data could be read/recieved.'''
     STATIC = auto()
     LIVE = auto()
     
 @dataclass(frozen = True)
 class RefreshResponse():
+    '''Holds data sent by a successful refresh.'''
     gd: GTFSData
     routes: list[Route]
     source: DataSource
     
 class RefreshWorker(QObject):
+    '''
+    Asynchronously reload the GTFSData object and the existing routes.
+    Emits a successful/failed response via PyQt. Successful execution sends a
+    RefreshResponse payload with the new GTFSData object, new routes, and the source of stop data.
+    '''
     succeeded = pyqtSignal(object)
     failed = pyqtSignal(str)
     
@@ -48,7 +55,11 @@ class RefreshWorker(QObject):
         return DataSource.STATIC
 
 class Controller(QObject):
-
+    '''
+    Controller passed to the UI that handles logic that should not be held within the UI. 
+    Handles refreshing data, and listens for a successful/failed response from RefreshWorker.
+    '''
+    
     LOGGER = logging.getLogger(LOGGER_NAME)
 
     refresh_started = pyqtSignal()
@@ -68,6 +79,10 @@ class Controller(QObject):
         self._pending_error: str | None = None
 
     def refresh(self):
+        '''
+        Create a RefreshWorker to begin a threaded refresh of GTFS/route data, then populate relevant information based on
+        the response recieved from the worker.
+        '''
         if self.thread is not None:
             return
 
@@ -95,12 +110,15 @@ class Controller(QObject):
         self.thread.start()
 
     def _store_refresh_result(self, response: RefreshResponse):
+        '''Store the response data recieved from RefreshWorker until the current thread is flagged as finished.'''
         self._pending_result = response
 
-    def _store_refresh_error(self, error):
+    def _store_refresh_error(self, error: str):
+        '''Store the error response recieved from a failed RefreshWorker until the current thread is flagged as finished.'''
         self._pending_error = error
 
     def _on_thread_finished(self):
+        '''Handle stored responses/results from the RefreshWorker once the current thread has finished running.'''
         thread = self.thread
 
         if self._pending_result is not None:
@@ -126,12 +144,14 @@ class Controller(QObject):
 
     @property
     def tz(self) -> datetime.tzinfo | None:
+        '''Retrieve timezone retrieved from GTFS data. If no GTFSData object exists, instead return None.'''
         if self.gd is None:
             return None
         return self.gd.agency_tzinfo
 
     @property
     def today(self) -> datetime | None:
+        '''Get today's date, return None if no GTFSData object exists.'''
         if self.tz is None:
             return None
         return datetime.now(timezone.utc).astimezone(self.tz)
