@@ -123,6 +123,9 @@ class SearchWidget(QWidget):
         self.route_search.clear()
         self.stop_search.clear()
         
+        self.route_search.setPlaceholderText("Search for a route...")
+        self.stop_search.setPlaceholderText("Select a route to search stops...")
+        
         self.stop_view.clear()
         
         self.stop_view.setEnabled(False)
