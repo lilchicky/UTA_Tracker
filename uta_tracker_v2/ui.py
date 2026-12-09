@@ -92,6 +92,7 @@ class UTATrackerUI(QMainWindow):
         
     def on_refresh_start(self):
         self.status.setText("Refreshing GTFS data...")
+        self.route_data.clear()
         self.main_pane.setEnabled(False)
         
     def on_successful_refresh(self, source: DataSource):
@@ -106,8 +107,7 @@ class UTATrackerUI(QMainWindow):
         
         self.main_pane.setEnabled(True)
         self.search.refresh()
-        self.route_data.clear()
         
     def on_failed_refresh(self, err: str):
-        self.status.setText(f"GTFS data refresh failed: {str}")
+        self.status.setText(f"GTFS data refresh failed: {err}")
         self.main_pane.setEnabled(True)

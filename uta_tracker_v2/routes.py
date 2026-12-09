@@ -34,7 +34,7 @@ class Route():
                 
         return all_stops
     
-    def find_next_departure(self, needle_stop: Stop, today: datetime) -> str:
+    def find_next_departure(self, needle_stop: Stop, today: datetime) -> dict:
         stops = [(trip, stop) for trip, stop in self.find_stops(needle_stop.stop_ids) if stop.departure_time is not None and stop.departure_time > today]
         
         next_departures = {}
@@ -42,8 +42,8 @@ class Route():
             current = next_departures.get(trip.direction)
             if current is None or stop.departure_time < current[1].departure_time:
                 next_departures[trip.direction] = (trip, stop)
-                
-        return "\n".join(f"Departing towards {trip.headsign} from {needle_stop.stop_name} at {stop.departure_time:%H:%M}" for trip, stop in next_departures.values())
+              
+        return next_departures
     
     def __str__(self):
         stops_string = [str(stop) for stop in self.default_stops]
