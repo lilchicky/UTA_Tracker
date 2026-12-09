@@ -4,6 +4,7 @@ import re
 from PyQt6.QtCore import QThread, pyqtSignal
 from datetime import timedelta, datetime
 from config import LOGGER
+from typing import Callable, Any
 
 def parse_service_time(stop_time: str, today: datetime) -> datetime:
     '''
@@ -202,13 +203,17 @@ def format_name(name: str) -> str:
     return name.title()
     
 class WorkerThread(QThread):
-    result_ready = pyqtSignal(str)
+    result_ready = pyqtSignal(object)
+    throw = pyqtSignal(str)
     
-    def __init__(self, func, *args, parent = None):
+    def __init__(self, func: Callable, *args: Any, parent = None):
         super().__init__(parent)
         self.func = func
         self.args = args
-    
+        
     def run(self):
-        result = self.func(*self.args)
-        self.result_ready.emit(result)
+        try:
+            result = self.func(*self.args)
+            self.result_ready.emit(result)
+        except Exception as e:
+            self.throw.emit(str(e))

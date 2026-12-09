@@ -12,6 +12,7 @@ from util import (
 )
 
 from stops import Stop
+from ui import ui
 
 LOGGER = UTALogger("main", "main").logger
 
@@ -43,14 +44,16 @@ def main():
         
     today = datetime.now(timezone.utc).astimezone(gd.agency_tzinfo)
     for route in routes:
-        if not "F" in route.route_name:
+        if not "UVX" in route.route_name:
             continue
         for stop in route.default_stops:
             print(stop)
-        print(route.find_next_departure(next(stop for stop in route.default_stops if stop.stop_name == "State St / 1000 E (SB)"), today))
+        print(route.find_next_departure(next(stop for stop in route.default_stops if "Orem" in stop.stop_name), today))
         break
     
     LOGGER.info(f"Displaying trips...")
+    
+    ui(routes)
     
     #print(active)
     
