@@ -93,6 +93,27 @@ class GTFSData:
         ]
         
         unique_stops = stops_by_trip.merge(all_stops, on = "stop_id", how = "left")
+        
+        unique_stops = (
+            unique_stops.groupby("stop_name", as_index = False)
+            .agg(
+                stop_ids = ("stop_id", lambda id: list(dict.fromkeys(id))),
+                entries = (
+                    "stop_id",
+                    lambda _: [
+                        {
+                            "trip_id": row.trip_id,
+                            "stop_id": row.stop_id,
+                            "stop_sequence": row.stop_sequence,
+                            "arrival_time": row.arrival_time,
+                            "departure_time": row.departure_time
+                        }
+                        for row in unique_stops.loc[_.index].itertuples(index = False)
+                    ]
+                )
+            )
+        )
+        
         return unique_stops
         
     def get_routes(self) -> list[Route]:
@@ -116,22 +137,49 @@ class GTFSData:
                 continue
             
             unique_stops = self._get_all_stops(trips)
-            unique_stops = unique_stops.drop_duplicates(subset = ["stop_id"])
             
             for stop in unique_stops.itertuples(index = False):
-                route.default_stops.append(Stop(stop.stop_sequence, stop.stop_id, stop.stop_name, route.route_id))
-            
+                route.default_stops.append(
+                    Stop(
+                        stop.entries[0]["stop_sequence"],
+                        stop.stop_name,
+                        route.route_id,
+                        stop.stop_ids
+                    )
+                )
+                
     def static_trips(self, route: Route):
         today = datetime.now(timezone.utc).astimezone(self.agency_tzinfo)
-        for trip in route.trips:
-            static_stops = self._get_all_stops([trip.trip_id])
-            for stop in static_stops.itertuples(index = False):
-                arrival = parse_service_time(stop.arrival_time, today)
-                departure = parse_service_time(stop.departure_time, today)
-                
-                trip.stops.append(Stop(stop.stop_sequence, stop.stop_id, stop.stop_name, route.route_id, arrival, departure))
-                
-            trip.stops.sort(key = lambda date: date.departure_time)
+        
+        trips = {trip.trip_id: trip for trip in route.trips}
+        trip_ids = set(trips)
+        
+        all_stops = self.stop_times.loc[
+            self.stop_times["trip_id"].isin(trip_ids),
+            ["trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"]
+        ].merge(
+            self.stops[["stop_id", "stop_name"]],
+            on = "stop_id",
+            how = "left"
+        )
+        all_stops = all_stops.sort_values(["trip_id", "stop_sequence"])
+        
+        for row in all_stops.itertuples(index = False):
+            trip = trips[row.trip_id]
+            
+            arrival = parse_service_time(row.arrival_time, today)
+            departure = parse_service_time(row.departure_time, today)
+            
+            trip.stops.append(
+                Stop(
+                    row.stop_sequence,
+                    row.stop_name,
+                    route.route_id,
+                    [row.stop_id],
+                    arrival,
+                    departure
+                )
+            )
     
     def active_trips(self, trips: list[Trip], trip_update_url: str, vehicles_url: str) -> list:
         '''Retrieve data about all currently active trips, such as stop arrival/end time.'''

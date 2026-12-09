@@ -11,6 +11,8 @@ from util import (
     build_departure_string
 )
 
+from stops import Stop
+
 LOGGER = UTALogger("main", "main").logger
 
 def main():
@@ -38,11 +40,14 @@ def main():
     LOGGER.info(f"Attempting to gather live data from [{UTA_TRIP_UPDATE_URL}] and [{UTA_VEHICLES_URL}]")
     for route in routes:
         gd.static_trips(route)
-        break
         
     today = datetime.now(timezone.utc).astimezone(gd.agency_tzinfo)
     for route in routes:
-        print(route.find_next_departure(13100, today))
+        if not "F" in route.route_name:
+            continue
+        for stop in route.default_stops:
+            print(stop)
+        print(route.find_next_departure(next(stop for stop in route.default_stops if stop.stop_name == "State St / 1000 E (SB)"), today))
         break
     
     LOGGER.info(f"Displaying trips...")
