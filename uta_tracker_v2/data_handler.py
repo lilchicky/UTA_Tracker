@@ -14,7 +14,7 @@ from util import parse_service_time
 from routes import Route, Trip
 from stops import Stop
 
-class GtfsLoadError(Exception):
+class GTFSLoadError(Exception):
     '''Exception to be thrown if GTFSData fails to be created for whatever reason.'''
 
 @dataclass
@@ -45,7 +45,7 @@ class GTFSData:
             GTFSData._LOGGER.info(f"Successfully connected to {url}: Response {_gtfs_static.status_code}")
                     
         except requests.exceptions.HTTPError as e:
-            raise(GtfsLoadError(f"Failed to connect to {url}: Response {_gtfs_static.status_code}"))
+            raise(GTFSLoadError(f"Failed to connect to {url}: Response {_gtfs_static.status_code}"))
         
         try:
             with zipfile.ZipFile(io.BytesIO(_gtfs_static.content)) as zip:
@@ -60,7 +60,7 @@ class GTFSData:
                 agency_tzinfo = ZoneInfo(agency["agency_timezone"].item())
             
         except zipfile.BadZipFile:
-            raise(GtfsLoadError(f"Object [{cls.__name__}] failed to initialize: Data from [{url}] is not a zip file."))
+            raise(GTFSLoadError(f"Object [{cls.__name__}] failed to initialize: Data from [{url}] is not a zip file."))
         
         return cls(
             agency = agency,
@@ -78,7 +78,7 @@ class GTFSData:
         
         if missing_files:
             missing = ", ".join(sorted(missing_files))
-            raise(GtfsLoadError(f"GTFS feed zip file from is missing required {"file" if len(missing_files) == 1 else "files"}: {missing}"))
+            raise(GTFSLoadError(f"GTFS feed zip file from is missing required {"file" if len(missing_files) == 1 else "files"}: {missing}"))
     
     def _get_all_stops(self, trips: iter[Trip]) -> pd.DataFrame:
         '''Retrieve a dataframe of info for all existing stops.'''
@@ -194,7 +194,7 @@ class GTFSData:
                 pb.raise_for_status()
                 
             except requests.HTTPError as e:
-                raise(GtfsLoadError(f"Failed to retrieve protobuf data from [{url}]: Response {pb.status_code}"))
+                raise(GTFSLoadError(f"Failed to retrieve protobuf data from [{url}]: Response {pb.status_code}"))
 
             feed = gtfs_realtime_pb2.FeedMessage()
             feed.ParseFromString(pb.content)
@@ -243,7 +243,7 @@ class GTFSData:
                 pb.raise_for_status()
                 
             except requests.HTTPError as e:
-                raise(GtfsLoadError(f"Failed to retrieve protobuf data from [{url}]: Response {pb.status_code}"))
+                raise(GTFSLoadError(f"Failed to retrieve protobuf data from [{url}]: Response {pb.status_code}"))
 
             feed = gtfs_realtime_pb2.FeedMessage()
             feed.ParseFromString(pb.content)

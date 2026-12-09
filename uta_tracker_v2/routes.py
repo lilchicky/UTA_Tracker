@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from stops import Stop
-from datetime import datetime, timezone
+from datetime import datetime
     
 @dataclass(order = True)
 class Trip():

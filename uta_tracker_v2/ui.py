@@ -1,7 +1,4 @@
-import sys
-
 from PyQt6.QtWidgets import (
-    QApplication,
     QWidget,
     QMainWindow,
     QPushButton,
@@ -11,8 +8,7 @@ from PyQt6.QtWidgets import (
 )
 
 from widgets import StopInfoWidget, SearchWidget
-from routes import *
-from data_handler import GTFSData
+from controller import Controller
 
 '''
 OSMnx paper citation:
@@ -20,10 +16,10 @@ Boeing, G. (2025). Modeling and Analyzing Urban Networks and Amenities with OSMn
 '''
 
 class UTAUI(QMainWindow):
-    def __init__(self, routes: list[Route], parent = None):
+    def __init__(self, controller: Controller, parent = None):
         super().__init__(parent)
         
-        self.routes = routes
+        self.controller = controller
         
         self.init_ui()
         
@@ -49,7 +45,11 @@ class UTAUI(QMainWindow):
         _layout = QHBoxLayout(search)
         
         self.refresh_button = QPushButton("Refresh Static Data")
-        #self.refresh_button.clicked.connect(self.refresh_static_data)
+        self.refresh_button.clicked.connect(self.refresh_data)
+        
+        self.controller.refresh_started.connect(self.on_refresh_start)
+        self.controller.refresh_finished.connect(self.on_successful_refresh)
+        self.controller.refresh_failed.connect(self.on_failed_refresh)
         
         _layout.addWidget(self.refresh_button)
         
@@ -59,7 +59,7 @@ class UTAUI(QMainWindow):
         info = QWidget()
         
         self.route_data = StopInfoWidget()
-        self.search = SearchWidget(self.routes)
+        self.search = SearchWidget(self.controller)
         
         self.search.selected_stop.connect(self.route_data.refresh)
         
@@ -68,9 +68,17 @@ class UTAUI(QMainWindow):
         _layout.addWidget(self.route_data, 1, 1)
         
         return info
-
-def ui(routes: list[Route]):
-    app = QApplication(sys.argv)
-    window = UTAUI(routes)
-    window.show()
-    sys.exit(app.exec())
+    
+    def refresh_data(self):
+        self.controller.refresh()
+        
+    def on_refresh_start(self):
+        self.main_pane.setEnabled(False)
+        
+    def on_successful_refresh(self):
+        self.main_pane.setEnabled(True)
+        self.search.refresh()
+        self.route_data.clear()
+        
+    def on_failed_refresh(self):
+        self.main_pane.setEnabled(True)

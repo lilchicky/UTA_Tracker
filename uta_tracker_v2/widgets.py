@@ -11,6 +11,7 @@ from PyQt6.QtGui import QFont
 from routes import Route
 from stops import Stop
 from typing import Callable, TypeVar
+from controller import Controller
 
 T = TypeVar("T")
 
@@ -66,10 +67,10 @@ class StopInfoWidget(QWidget):
 class SearchWidget(QWidget):
     selected_stop = pyqtSignal(object, object)
     
-    def __init__(self, routes: list[Route], parent = None):
+    def __init__(self, controller: Controller, parent = None):
         super().__init__(parent)
         
-        self.routes = routes
+        self.controller = controller
         self.current_route: Route | None = None
         self.current_stops: list[Stop] = []
         
@@ -127,7 +128,7 @@ class SearchWidget(QWidget):
         self.stop_view.setEnabled(False)
         self.stop_search.setEnabled(False)
         
-        self.update_view(self.route_view, self.routes, lambda route: route.route_name, "")
+        self.update_view(self.route_view, self.controller.routes, lambda route: route.route_name, "")
         
     def add_item(self, view: QListWidget, obj: T, display: str):
         item = QListWidgetItem(display)
@@ -174,7 +175,7 @@ class SearchWidget(QWidget):
         self.selected_stop.emit(self.current_route, stop)
         
     def update_routes(self, search: str):
-        self.update_view(self.route_view, self.routes, lambda route: route.route_name, search)
+        self.update_view(self.route_view, self.controller.routes, lambda route: route.route_name, search)
         
         self.last_route_search = search
         
@@ -183,6 +184,7 @@ class SearchWidget(QWidget):
             return
         
         self.update_view(self.stop_view, self.current_stops, lambda stop: stop.stop_name, search)
+        self.last_stop_search = search
         
     def update_view(self, view: QListWidget, data: list[T], displayer: Callable[[T], str], search: str):
         last_search = self.last_route_search if view is self.route_view else self.last_stop_search
