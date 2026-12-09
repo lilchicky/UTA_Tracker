@@ -1,84 +1,138 @@
+import logging
+
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from PyQt6.QtCore import QObject, pyqtSignal
-from data_handler import GTFSData, GTFSLoadError
-from routes import Route
+from PyQt6.QtCore import QObject, pyqtSignal, QThread, pyqtSlot
+from data_handler import GTFSData
 from enum import Enum, auto
 
-from config import UTA_GTFS_STATIC_URL
-from uta_logger import UTALogger
+from config import UTA_GTFS_STATIC_URL, LOGGER_NAME
+from routes import Route
 
 class DataSource(Enum):
     STATIC = auto()
     LIVE = auto()
+    
+@dataclass(frozen = True)
+class RefreshResponse():
+    gd: GTFSData
+    routes: list[Route]
+    source: DataSource
+    
+class RefreshWorker(QObject):
+    succeeded = pyqtSignal(object)
+    failed = pyqtSignal(str)
+    
+    LOGGER = logging.getLogger(LOGGER_NAME)
+    
+    @pyqtSlot()
+    def run(self):
+        try:
+            gd = GTFSData.from_url(UTA_GTFS_STATIC_URL)
+            
+            routes = gd.get_routes()
+            routes.sort(key = lambda x: x.route_name)
+            
+            gd.populate_route_trips(routes)
+            gd.populate_route_default_stops(routes)
+            
+            self.succeeded.emit(RefreshResponse(gd, routes, self._get_live_trips(gd, routes)))
+            
+        except Exception as e:
+            self.LOGGER.exception("Failed to refresh/build GTFS data.")
+            self.failed.emit(str(e))
+            
+    def _get_live_trips(self, gd: GTFSData, routes: list[Route]) -> DataSource:
+        for route in routes:
+            gd.static_trips(route)
+        return DataSource.STATIC
 
 class Controller(QObject):
-    
-    LOGGER = UTALogger("controller", "controller").logger
-    
+
+    LOGGER = logging.getLogger(LOGGER_NAME)
+
     data_source = pyqtSignal(DataSource)
-    
+
     refresh_started = pyqtSignal()
     refresh_failed = pyqtSignal(str)
-    refresh_finished = pyqtSignal()
-    
-    def __init__(self, parent = None):
+    refresh_succeeded = pyqtSignal()
+
+    def __init__(self, parent=None):
         super().__init__(parent)
-        
+
         self.gd: GTFSData | None = None
         self.routes: list[Route] = []
-        
-        self.refresh()
-        
+
+        self.thread: QThread | None = None
+        self.worker: RefreshWorker | None = None
+
+        self._pending_result: RefreshResponse | None = None
+        self._pending_error: str | None = None
+
     def refresh(self):
-        self.refresh_started.emit()
-        try:
-            self._refresh_static_data()
-            self._build_routes()
-            self._get_live_trips()
-                    
-        except Exception as e:
-            self.refresh_failed.emit(str(e))
+        if self.thread is not None:
             return
-        
-        self.refresh_finished.emit()
-        
-    def _refresh_static_data(self):
-        try:
-            new_static_data = GTFSData.from_url(UTA_GTFS_STATIC_URL)
 
-        except GTFSLoadError as e:
-            self.LOGGER.critical("GTFS Data object failed to load.")
-            self.LOGGER.exception(e)
-            raise
+        self.refresh_started.emit()
 
-        except Exception as e:
-            self.LOGGER.critical("An error has occurred during loading.")
-            self.LOGGER.exception(e)
-            raise
-        
-        self.gd = new_static_data
-        
-    def _get_live_trips(self):
-        for route in self.routes:
-            self.gd.static_trips(route)
-        self.data_source.emit(DataSource.STATIC)
-        
-    def _build_routes(self):
-        if self.gd is None:
-            raise RuntimeError("GTFS object has not been initalized.")
-        
-        self.routes = self.gd.get_routes()
-        self.routes.sort(key = lambda x: x.route_name)
-    
-        self.gd.populate_route_trips(self.routes)
-        self.gd.populate_route_default_stops(self.routes)
-        
+        self._pending_result = None
+        self._pending_error = None
+
+        self.thread = QThread()
+        self.worker = RefreshWorker()
+
+        self.worker.moveToThread(self.thread)
+
+        self.thread.started.connect(self.worker.run)
+
+        self.worker.succeeded.connect(self._store_refresh_result)
+        self.worker.failed.connect(self._store_refresh_error)
+
+        self.worker.succeeded.connect(self.thread.quit)
+        self.worker.failed.connect(self.thread.quit)
+
+        self.thread.finished.connect(self.worker.deleteLater)
+        self.thread.finished.connect(self._on_thread_finished)
+
+        self.thread.start()
+
+    def _store_refresh_result(self, response: RefreshResponse):
+        self._pending_result = response
+
+    def _store_refresh_error(self, error):
+        self._pending_error = error
+
+    def _on_thread_finished(self):
+        thread = self.thread
+
+        if self._pending_result is not None:
+            self.gd = self._pending_result.gd
+            self.routes = self._pending_result.routes
+            self.data_source.emit(self._pending_result.source)
+            self.refresh_succeeded.emit()
+
+        elif self._pending_error is not None:
+            self.LOGGER.error(f"Refresh failed: {self._pending_error}")
+            self.refresh_failed.emit(self._pending_error)
+
+        else:
+            self.refresh_failed.emit("Refresh finished, but did not emit a response.")
+
+        self._pending_result = None
+        self._pending_error = None
+
+        self.worker = None
+        self.thread = None
+
+        if thread is not None:
+            thread.deleteLater()
+
     @property
     def tz(self) -> datetime.tzinfo | None:
         if self.gd is None:
             return None
         return self.gd.agency_tzinfo
-    
+
     @property
     def today(self) -> datetime | None:
         if self.tz is None:

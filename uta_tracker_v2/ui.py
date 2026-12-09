@@ -10,12 +10,7 @@ from PyQt6.QtWidgets import (
 from widgets import StopInfoWidget, SearchWidget
 from controller import Controller
 
-'''
-OSMnx paper citation:
-Boeing, G. (2025). Modeling and Analyzing Urban Networks and Amenities with OSMnx. Geographical Analysis 57 (4), 567-577. doi:10.1111/gean.70009
-'''
-
-class UTAUI(QMainWindow):
+class UTATrackerUI(QMainWindow):
     def __init__(self, controller: Controller, parent = None):
         super().__init__(parent)
         
@@ -48,7 +43,7 @@ class UTAUI(QMainWindow):
         self.refresh_button.clicked.connect(self.refresh_data)
         
         self.controller.refresh_started.connect(self.on_refresh_start)
-        self.controller.refresh_finished.connect(self.on_successful_refresh)
+        self.controller.refresh_succeeded.connect(self.on_successful_refresh)
         self.controller.refresh_failed.connect(self.on_failed_refresh)
         
         _layout.addWidget(self.refresh_button)

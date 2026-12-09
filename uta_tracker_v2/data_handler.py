@@ -3,23 +3,24 @@ import zipfile
 import io
 import pandas as pd
 import datetime
+import logging
 
 from google.transit import gtfs_realtime_pb2
 from typing import ClassVar
 from dataclasses import dataclass
-from uta_logger import UTALogger
 from zoneinfo import ZoneInfo
 from datetime import timezone, datetime
 from util import parse_service_time
 from routes import Route, Trip
 from stops import Stop
+from config import LOGGER_NAME
 
 class GTFSLoadError(Exception):
     '''Exception to be thrown if GTFSData fails to be created for whatever reason.'''
 
 @dataclass
 class GTFSData:
-    _LOGGER = UTALogger("gtfs_data", "gtfs_data_handler").logger
+    _LOGGER = LOGGER = logging.getLogger(LOGGER_NAME)
     
     agency: pd.DataFrame
     stops: pd.DataFrame
