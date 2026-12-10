@@ -197,15 +197,55 @@ class GTFSDataHandler:
                 )
             )
     
-    # UTA protobuf feed down, so this code is currently non functional/outdated
-    def active_trips(self, trips: list[Trip], trip_update_url: str, vehicles_url: str) -> list:
+    def active_trips(self, route: Route, live_updates: dict):
         '''
         For every trip in `route`, add a new `Stop` object for all stops listed under that trip's trip ID.
         Attempts to pull data from the live protobuf feed, throws `GTFSLoadError` if unsuccessful.
         '''
-        if not trips:
-            return []
+        today = datetime.now(timezone.utc).astimezone(self.agency_tzinfo)
         
+        trips = {trip.trip_id: trip for trip in route.trips}
+        trip_ids = set(trips)
+        
+        all_stops = self.stop_times.loc[
+            self.stop_times["trip_id"].isin(trip_ids),
+            ["trip_id", "stop_id", "stop_sequence", "arrival_time", "departure_time"]
+        ].merge(
+            self.stops[["stop_id", "stop_name"]],
+            on = "stop_id",
+            how = "left"
+        )
+        all_stops = all_stops.sort_values(["trip_id", "departure_time", "stop_sequence"])
+        
+        for row in all_stops.itertuples(index = False):
+            trip = trips[row.trip_id]
+            
+            live = live_updates.get((row.trip_id, row.stop_sequence))
+            
+            arrival = self.parse_service_time(row.arrival_time, today)
+            departure = self.parse_service_time(row.departure_time, today)
+            
+            if live is not None:
+                live_arrival, live_departure = live
+                
+                if live_arrival is not None:
+                    arrival = live_arrival
+                    
+                if live_departure is not None:
+                    departure = live_departure
+                    
+            trip.stops.append(
+                Stop(
+                    row.stop_sequence,
+                    row.stop_name,
+                    route.route_id,
+                    [row.stop_id],
+                    arrival,
+                    departure
+                )
+            )
+            
+    def get_live_updates(self, trip_update_url: str) -> dict:
         def get_protobuf_data(url: str) -> gtfs_realtime_pb2.FeedEntity:
             try:
                 pb = requests.get(url = url, timeout = 80)
@@ -220,35 +260,30 @@ class GTFSDataHandler:
             return feed
 
         update_feed = get_protobuf_data(trip_update_url)
-        vehicle_feed = get_protobuf_data(vehicles_url)
+        # vehicle_feed = get_protobuf_data(trip_vehicle_url)
 
-        update_data = []
-        vehicle_data = []
+        live_updates = {}
         
         for entity in update_feed.entity:
             if not entity.HasField("trip_update"):
                 continue
             
+            trip_id = int(entity.trip_update.trip.trip_id)
+            
             for update in entity.trip_update.stop_time_update:
-                update_data.append({
-                    "trip_id": int(entity.trip_update.trip.trip_id), 
-                    "stop_sequence": int(update.stop_sequence), 
-                    "new_arrival_time": datetime.fromtimestamp(update.arrival.time, self.agency_tzinfo), 
-                    "new_departure_time": datetime.fromtimestamp(update.departure.time, self.agency_tzinfo)
-                })
-
-        for entity in vehicle_feed.entity:
-            if not entity.HasField("vehicle"):
-                continue
-
-            vehicle_data.append({"trip_id": entity.vehicle.trip.trip_id})
-            
-        updated_trips = pd.DataFrame(update_data, columns = ["trip_id", "stop_sequence", "new_arrival_time", "new_departure_time"])
-            
-        # updated_vehicles = pd.DataFrame(vehicle_data, columns = ["trip_id"])
-        # updated_trips = updated_trips[updated_trips.trip_id.isin(updated_vehicles.trip_id.unique())]
-        # return updated_vehicles
-        return trips
+                arrival = (
+                    datetime.fromtimestamp(update.arrival.time, self.agency_tzinfo) 
+                    if update.HasField("arrival") and update.arrival.HasField("time") else None
+                )
+                
+                departure = (
+                    datetime.fromtimestamp(update.departure.time, self.agency_tzinfo) 
+                    if update.HasField("departure") and update.departure.HasField("time") else None
+                )
+                
+                live_updates[(trip_id, update.stop_sequence)] = (arrival, departure)
+        
+        return live_updates
     
     @staticmethod
     def parse_service_time(stop_time: str, today: datetime) -> datetime:

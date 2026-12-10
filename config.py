@@ -2,7 +2,7 @@ import logging
 import datetime
 
 # ---------- URLs for GTFS static data and protobuf feed ----------
-UTA_GTFS_STATIC_URL = "https://gtfsfeed.rideuta.com/GTFS_RT.zip"
+UTA_GTFS_STATIC_URL = "https://gtfsfeed.rideuta.com/GTFS.zip"
 UTA_TRIP_UPDATE_URL = "https://apps.rideuta.com/tms/gtfs/TripUpdate"
 UTA_VEHICLES_URL = "https://apps.rideuta.com/tms/gtfs/Vehicle"
 

@@ -114,5 +114,5 @@ class UTATrackerUI(QMainWindow):
         self.search.refresh()
         
     def on_failed_refresh(self, err: str):
-        self.status.setText(f"GTFS data refresh failed: {err}")
+        self.status.setText(f"GTFS data refresh failed: {err}. Check logs for more details.")
         self.main_pane.setEnabled(True)

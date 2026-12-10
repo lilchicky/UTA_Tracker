@@ -3,10 +3,15 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from PyQt6.QtCore import QObject, pyqtSignal, QThread, pyqtSlot
-from gtfs_handler import GTFSDataHandler
+from gtfs_handler import GTFSDataHandler, GTFSLoadError
 from enum import Enum, auto
 
-from config import UTA_GTFS_STATIC_URL, LOGGER_NAME
+from config import (
+    UTA_GTFS_STATIC_URL, 
+    UTA_TRIP_UPDATE_URL,
+    UTA_VEHICLES_URL,
+    LOGGER_NAME
+)
 from transit import Route
 
 class DataSource(Enum):
@@ -55,12 +60,28 @@ class RefreshWorker(QObject):
             
         except Exception as e:
             self.LOGGER.exception("Failed to refresh/build GTFS data.")
-            self.failed.emit(str(e))
+            self.failed.emit(f"{e.__class__.__name__}: {str(e)}")
             
     def _get_live_trips(self, gd: GTFSDataHandler, routes: list[Route]) -> DataSource:
+        '''
+        Fill all trips with stops populated with arrival/departure times.
+        Attempts to retrieve live protobuf data, but if that fails then static data
+        is used instead.
+        '''
+        
         self._report_status("Populating stop arrival and departure times...")
+        try:
+            updates = gd.get_live_updates(UTA_TRIP_UPDATE_URL)
+            for route in routes:
+                gd.active_trips(route, updates)
+            return DataSource.LIVE
+                
+        except GTFSLoadError as e:
+            self._report_status(f"Failed retrieving live trip data, populating with static data: {str(e)}")
+        
         for route in routes:
             gd.static_trips(route)
+                
         return DataSource.STATIC
 
 class Controller(QObject):
