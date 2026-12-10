@@ -70,6 +70,7 @@ class UTATrackerUI(QMainWindow):
         self.controller.refresh_started.connect(self.on_refresh_start)
         self.controller.refresh_succeeded.connect(self.on_successful_refresh)
         self.controller.refresh_failed.connect(self.on_failed_refresh)
+        self.controller.refresh_status.connect(self.on_refresh_status)
         
         return _control
     
@@ -90,6 +91,9 @@ class UTATrackerUI(QMainWindow):
     def refresh_data(self):
         self.LOGGER.info("Refreshing GTFS data...") 
         self.controller.refresh()
+        
+    def on_refresh_status(self, status: str):
+        self.status.setText(status)
         
     def on_refresh_start(self):
         self.status.setText("Refreshing GTFS data...")

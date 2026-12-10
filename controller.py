@@ -29,17 +29,21 @@ class RefreshWorker(QObject):
     '''
     succeeded = pyqtSignal(object)
     failed = pyqtSignal(str)
+    status = pyqtSignal(str)
     
     LOGGER = logging.getLogger(LOGGER_NAME)
     
     @pyqtSlot()
     def run(self):
         try:
+            self.status.emit("Retrieving GTFS data...")
             gd = GTFSData.from_url(UTA_GTFS_STATIC_URL)
             
+            self.status.emit("Building routes...")
             routes = gd.get_routes()
             routes.sort(key = lambda x: x.route_name)
             
+            self.status.emit("Populating route data...")
             gd.populate_route_trips(routes)
             gd.populate_route_default_stops(routes)
             
@@ -50,6 +54,7 @@ class RefreshWorker(QObject):
             self.failed.emit(str(e))
             
     def _get_live_trips(self, gd: GTFSData, routes: list[Route]) -> DataSource:
+        self.status.emit("Populating stop arrival and departure times...")
         for route in routes:
             gd.static_trips(route)
         return DataSource.STATIC
@@ -65,6 +70,7 @@ class Controller(QObject):
     refresh_started = pyqtSignal()
     refresh_failed = pyqtSignal(str)
     refresh_succeeded = pyqtSignal(DataSource)
+    refresh_status = pyqtSignal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -106,8 +112,14 @@ class Controller(QObject):
 
         self.thread.finished.connect(self.worker.deleteLater)
         self.thread.finished.connect(self._on_thread_finished)
+        
+        self.worker.status.connect(self._on_worker_status)
 
         self.thread.start()
+        
+    def _on_worker_status(self, status: str):
+        '''Regularly emit status changes from the thread as they occur.'''
+        self.refresh_status.emit(status)
 
     def _store_refresh_result(self, response: RefreshResponse):
         '''Store the response data recieved from RefreshWorker until the current thread is flagged as finished.'''
