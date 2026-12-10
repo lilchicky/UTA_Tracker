@@ -1,9 +1,8 @@
 # Simple widget to display (at present) Utah Transit Authority trip data!
---------------------------------------
 Running the program opens a window that lets you select a route, then a stop from that route, to get the next departure times in each direction (if available).
 Currently is only used for UTA data, but not a lot of stuff is hard coded, so you could probably pretty easily adjust it to work with most stuff. If protobuf/GTFS data
 is pretty standardized, then you could maybe even just update the URLs in config and run it.
---------------------------------------
+
 ## Some details:
 - Config file gives control over how certain words in route/stop names are formatted, as well as control over logger settings.
 - Controller serves as a middle man providing logic stuff to the UI. For example, it is responsible for providing the UI with updated GTFS data. When ran, it creates
@@ -20,3 +19,5 @@ a worker on a seperate thread to gather the data, letting you interact with the 
     basically dummy stops that represent every unique stop found within the trips associated with that route.
     - Trips represent every unique trip out there. A trip might represent something like a vehicle following a certain route. Trips contain a list of stops planned for that trip, with arrival and departure times.
     - Stops represent an individual instance of a stop, with each one having a name, arrival time, departure time, etc. Stops are the lowest on the chain, and are where you get all the updated information about next departures and stuff.
+
+In the future, I would love to fill the empty little spot with a live map as well, or at least one that shows the location of the stop and stuff. The code is set up to save vehicle data, so it wouldn't be terribly hard.
