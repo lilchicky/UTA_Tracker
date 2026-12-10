@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from stops import Stop
 from datetime import datetime
+
+from util import format_name
     
 @dataclass(order = True)
 class Trip():
@@ -10,6 +12,9 @@ class Trip():
     direction: int
     headsign: str
     stops: list[Stop] = field(default_factory = list)
+    
+    def __post_init__(self):
+        self.headsign = format_name(str(self.headsign))
     
     def find_stop(self, stop_ids: list[int]) -> Stop | None:
         '''Return the first instance of a stop stored in this trip with a stop ID contained in `stop_ids`'''
@@ -26,6 +31,9 @@ class Route():
     route_name: str
     default_stops: list[Stop] = field(default_factory = list)
     trips: list[Trip] = field(default_factory = list)
+    
+    def __post_init__(self):
+        self.route_name = format_name(str(self.route_name))
     
     def find_stops(self, stop_ids: list[int]) -> list[tuple[Trip, Stop]]:
         '''Find all stops from all trips with a stop ID that is contained in `stop_ids`.'''

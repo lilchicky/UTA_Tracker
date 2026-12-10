@@ -123,7 +123,12 @@ class GTFSData:
         
     def get_routes(self) -> list[Route]:
         '''Return a list of Route objects for all routes found in the static GTFS data.'''
-        return [Route(int(route.route_id), route.route_long_name) for route in self.routes.itertuples(index = False)]
+        routes = [Route(int(route.route_id), route.route_long_name) for route in self.routes.itertuples(index = False)]
+        
+        for route in routes:
+            route.route_name = route.route_name
+        
+        return routes
     
     def populate_route_trips(self, routes: list[Route]):
         '''Adds all listed trips in the static GTFS data to the route with a matching route ID, for all routes in `routes`.'''

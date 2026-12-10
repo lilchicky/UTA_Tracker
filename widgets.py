@@ -124,7 +124,7 @@ class StopInfoWidget(QWidget):
             result = departures.get(direction)
             
             if result is None:
-                dest.setText("No upcoming departures")
+                dest.setText("No upcoming departures in this direction")
                 time.clear()
                 continue
             

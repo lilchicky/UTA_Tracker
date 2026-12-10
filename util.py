@@ -1,6 +1,8 @@
 import pandas as pd
+import re
 
 from datetime import timedelta, datetime
+from config import ACRONYMS, TRANSLATE, TRIM_START, TRIM_END
 
 def parse_service_time(stop_time: str, today: datetime) -> datetime:
     '''
@@ -28,3 +30,31 @@ def parse_service_time(stop_time: str, today: datetime) -> datetime:
     )
     
     return adjusted_date + timedelta(days = h // 24)
+
+def format_name(name: str) -> str:
+    name = name.lower()
+    words = re.split(r'([\s//\(\)])', name)
+    words = [word for word in words if word.strip()]
+    
+    if words and words[0] in TRIM_START:
+        words = words[1:]
+        
+    if words and words[-1] in TRIM_END:
+        words = words[:-1]
+    
+    for i, word in enumerate(words):
+        if word in ACRONYMS:
+            words[i] = word.upper()
+            
+        elif word in TRANSLATE:
+            words[i] = TRANSLATE[word]
+            
+        else:
+            if not word[:1].isdigit():
+                words[i] = word.title()
+    
+    formatted = " ".join(words)
+    formatted = re.sub(r"\(\s*(.*?)\s\)", r"(\1)", formatted)
+    formatted = re.sub(r"\s*\(\s*(?=[^()]*$)", " ", formatted.strip())
+    
+    return formatted
