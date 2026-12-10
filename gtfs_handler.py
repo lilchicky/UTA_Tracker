@@ -129,19 +129,20 @@ class GTFSDataHandler:
         return unique_stops
     
     def _get_active_service_ids(self, date: datetime) -> set[str]:
-        date_str = int(date.strftime("%Y%m%d"))
+        '''Get a set of the active service IDs for `date`.'''
+        date_int = int(date.strftime("%Y%m%d"))
         weekday = date.strftime("%A").lower()
         
         active = set(
             self.calendar.loc[
                 (self.calendar[weekday] == 1) &
-                (self.calendar["start_date"] <= date_str) &
-                (self.calendar["end_date"] >= date_str),
+                (self.calendar["start_date"] <= date_int) &
+                (self.calendar["end_date"] >= date_int),
                 "service_id"
             ]
         )
         
-        exceptions = self.calendar_dates.loc[self.calendar_dates["date"] == date_str]
+        exceptions = self.calendar_dates.loc[self.calendar_dates["date"] == date_int]
         
         for row in exceptions.itertuples(index = False):
             if row.exception_type == 1:
