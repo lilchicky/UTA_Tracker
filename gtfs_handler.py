@@ -17,7 +17,8 @@ class GTFSLoadError(Exception):
     '''Exception to be thrown if GTFSData fails to be created for whatever reason.'''
 
 @dataclass
-class GTFSData:
+class GTFSDataHandler:
+    '''Dataclass handling retrieval and usage of externally retrieved GTFS data.'''
     _LOGGER = logging.getLogger(LOGGER_NAME)
     
     agency: pd.DataFrame
@@ -36,12 +37,12 @@ class GTFSData:
     )
             
     @classmethod
-    def from_url(cls, url: str) -> GTFSData:
+    def from_url(cls, url: str) -> GTFSDataHandler:
         '''Builder to initialize a GTFSData object from a static GTFS data URL.'''
         try:
             _gtfs_static = requests.get(url = url)
             _gtfs_static.raise_for_status()
-            GTFSData._LOGGER.info(f"Successfully connected to {url}: Response {_gtfs_static.status_code}")
+            GTFSDataHandler._LOGGER.info(f"Successfully connected to {url}: Response {_gtfs_static.status_code}")
                     
         except requests.exceptions.HTTPError as e:
             raise(GTFSLoadError(f"Failed to connect to {url}: Response {_gtfs_static.status_code}"))

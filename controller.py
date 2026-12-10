@@ -3,7 +3,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from PyQt6.QtCore import QObject, pyqtSignal, QThread, pyqtSlot
-from data_handler import GTFSData
+from gtfs_handler import GTFSDataHandler
 from enum import Enum, auto
 
 from config import UTA_GTFS_STATIC_URL, LOGGER_NAME
@@ -17,7 +17,7 @@ class DataSource(Enum):
 @dataclass(frozen = True)
 class RefreshResponse():
     '''Holds data sent by a successful refresh.'''
-    gd: GTFSData
+    gd: GTFSDataHandler
     routes: list[Route]
     source: DataSource
     
@@ -41,7 +41,7 @@ class RefreshWorker(QObject):
     def run(self):
         try:
             self._report_status("Retrieving GTFS data...")
-            gd = GTFSData.from_url(UTA_GTFS_STATIC_URL)
+            gd = GTFSDataHandler.from_url(UTA_GTFS_STATIC_URL)
             
             self._report_status("Building routes...")
             routes = gd.get_routes()
@@ -57,7 +57,7 @@ class RefreshWorker(QObject):
             self.LOGGER.exception("Failed to refresh/build GTFS data.")
             self.failed.emit(str(e))
             
-    def _get_live_trips(self, gd: GTFSData, routes: list[Route]) -> DataSource:
+    def _get_live_trips(self, gd: GTFSDataHandler, routes: list[Route]) -> DataSource:
         self._report_status("Populating stop arrival and departure times...")
         for route in routes:
             gd.static_trips(route)
@@ -79,7 +79,7 @@ class Controller(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        self.gd: GTFSData | None = None
+        self.gd: GTFSDataHandler | None = None
         self.routes: list[Route] = []
 
         self.thread: QThread | None = None
