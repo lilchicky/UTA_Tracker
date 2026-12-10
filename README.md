@@ -3,6 +3,8 @@ Running the program opens a window that lets you select a route, then a stop fro
 Currently is only used for UTA data, but not a lot of stuff is hard coded, so you could probably pretty easily adjust it to work with most stuff. If protobuf/GTFS data
 is pretty standardized, then you could maybe even just update the URLs in config and run it.
 
+<img width="1187" height="823" alt="image" src="https://github.com/user-attachments/assets/c6631502-168e-42ec-8b73-ec2ce64e94a0" />
+
 ## Some details:
 - Config file gives control over how certain words in route/stop names are formatted, as well as control over logger settings.
 - Controller serves as a middle man providing logic stuff to the UI. For example, it is responsible for providing the UI with updated GTFS data. When ran, it creates
