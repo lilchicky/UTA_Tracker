@@ -33,17 +33,21 @@ class RefreshWorker(QObject):
     
     LOGGER = logging.getLogger(LOGGER_NAME)
     
+    def _report_status(self, status: str):
+        self.status.emit(status)
+        self.LOGGER.info(status)
+    
     @pyqtSlot()
     def run(self):
         try:
-            self.status.emit("Retrieving GTFS data...")
+            self._report_status("Retrieving GTFS data...")
             gd = GTFSData.from_url(UTA_GTFS_STATIC_URL)
             
-            self.status.emit("Building routes...")
+            self._report_status("Building routes...")
             routes = gd.get_routes()
             routes.sort(key = lambda x: x.route_name)
             
-            self.status.emit("Populating route data...")
+            self._report_status("Populating route data...")
             gd.populate_route_trips(routes)
             gd.populate_route_default_stops(routes)
             
@@ -54,7 +58,7 @@ class RefreshWorker(QObject):
             self.failed.emit(str(e))
             
     def _get_live_trips(self, gd: GTFSData, routes: list[Route]) -> DataSource:
-        self.status.emit("Populating stop arrival and departure times...")
+        self._report_status("Populating stop arrival and departure times...")
         for route in routes:
             gd.static_trips(route)
         return DataSource.STATIC

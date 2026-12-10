@@ -20,7 +20,6 @@ def main():
     controller.refresh_succeeded.connect(lambda: LOGGER.info("Successfully loaded %d routes.", len(controller.routes)))
     controller.refresh_failed.connect(lambda err: LOGGER.error("Failed to load GTFS data: %s", err))
     
-    LOGGER.info("Retrieving GTFS data...")
     controller.refresh()
     
     sys.exit(app.exec())
