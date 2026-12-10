@@ -26,6 +26,8 @@ class GTFSDataHandler:
     routes: pd.DataFrame
     trips: pd.DataFrame
     stop_times: pd.DataFrame
+    calendar: pd.DataFrame
+    calendar_dates: pd.DataFrame
     agency_tzinfo: datetime.tzinfo
     
     REQUIRED_FILES: ClassVar[tuple[str]] = (
@@ -33,7 +35,9 @@ class GTFSDataHandler:
         "stops.txt",
         "routes.txt",
         "trips.txt",
-        "stop_times.txt"
+        "stop_times.txt",
+        "calendar.txt",
+        "calendar_dates.txt"
     )
             
     @classmethod
@@ -56,6 +60,8 @@ class GTFSDataHandler:
                 routes = pd.read_csv(zip.open("routes.txt"))
                 trips = pd.read_csv(zip.open("trips.txt"))
                 stop_times = pd.read_csv(zip.open("stop_times.txt"))
+                calendar = pd.read_csv(zip.open("calendar.txt"))
+                calendar_dates = pd.read_csv(zip.open("calendar_dates.txt"))
                 
                 agency_tzinfo = ZoneInfo(agency["agency_timezone"].item())
             
@@ -68,7 +74,9 @@ class GTFSDataHandler:
             routes = routes,
             trips = trips,
             stop_times = stop_times,
-            agency_tzinfo = agency_tzinfo
+            calendar = calendar,
+            calendar_dates = calendar_dates,
+            agency_tzinfo = agency_tzinfo,
         )
         
     @classmethod
@@ -119,6 +127,30 @@ class GTFSDataHandler:
         )
         
         return unique_stops
+    
+    def _get_active_service_ids(self, date: datetime) -> set[str]:
+        date_str = int(date.strftime("%Y%m%d"))
+        weekday = date.strftime("%A").lower()
+        
+        active = set(
+            self.calendar.loc[
+                (self.calendar[weekday] == 1) &
+                (self.calendar["start_date"] <= date_str) &
+                (self.calendar["end_date"] >= date_str),
+                "service_id"
+            ]
+        )
+        
+        exceptions = self.calendar_dates.loc[self.calendar_dates["date"] == date_str]
+        
+        for row in exceptions.itertuples(index = False):
+            if row.exception_type == 1:
+                active.add(row.service_id)
+            
+            elif row.exception_type == 2:
+                active.discard(row.service_id)
+                
+        return active
         
     def get_routes(self) -> list[Route]:
         '''Return a list of Route objects for all routes found in the static GTFS data.'''
@@ -130,14 +162,28 @@ class GTFSDataHandler:
         return routes
     
     def populate_route_trips(self, routes: list[Route]):
-        '''Adds all listed trips in the static GTFS data to the route with a matching route ID, for all routes in `routes`.'''
+        '''
+        Adds all listed trips in the static GTFS data to the route with a matching route ID, for all routes in `routes`.
+        Retrieves only trips with a service ID matching the current date.
+        '''
+        
+        active_services = self._get_active_service_ids(datetime.now(self.agency_tzinfo))
         route_by_id = {route.route_id: route for route in routes}
         
-        for trip in self.trips.itertuples(index = False):
+        active_trips = self.trips.loc[self.trips["service_id"].isin(active_services)]
+        
+        for trip in active_trips.itertuples(index = False):
             route = route_by_id.get(trip.route_id)
             
             if route is not None:
-                route.trips.append(Trip(trip.trip_id, route.route_id, trip.direction_id, trip.trip_headsign))
+                route.trips.append(
+                    Trip(
+                        trip.trip_id,
+                        route.route_id,
+                        trip.direction_id,
+                        trip.trip_headsign
+                    )
+                )
                 
     def populate_route_default_stops(self, routes: list[Route]):
         '''Populate all unique stops ("default" stops) for each route in `routes`.'''
