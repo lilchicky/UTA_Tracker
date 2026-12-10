@@ -8,7 +8,7 @@ UTA_VEHICLES_URL = "https://apps.rideuta.com/tms/gtfs/Vehicle"
 
 # ---------- Route/Stop name formatting config ----------
 
-# Strings in ACRONYMS, when found in a route/stop string, will be formatted to all lowercase.
+# Strings in ACRONYMS, when found in a route/stop string, will be formatted to all uppercase.
 # Comparison is done in lowercase, so elements in this list should be lowercase.
 ACRONYMS = [
     "uvx",
