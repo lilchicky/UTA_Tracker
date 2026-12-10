@@ -1,7 +1,7 @@
 import sys
 from PyQt6.QtWidgets import QApplication
 
-from uta_logger import UTALogger
+from logger import UTALogger
 from ui import UTATrackerUI
 from controller import Controller
 from config import LOGGER_NAME, LOG_FILE_BASE

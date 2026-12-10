@@ -1,8 +1,63 @@
+import re
+
 from dataclasses import dataclass, field
-from stops import Stop
 from datetime import datetime
 
-from util import format_name
+from config import ACRONYMS, TRANSLATE, TRIM_START, TRIM_END
+    
+def format_name(name: str) -> str:
+    '''
+    Formats a string into a consistent capital/lowercase format, with config:
+    
+    Words in `ACRONYMS` will remain all caps
+    Words in `TRANSLATE` (as the key) will be replaced with the value of that key
+    Words in `TRIM_START` will be removed from the beginning of strings
+    Words in `TRIM_END` will be removed from the end of strings
+    '''
+    
+    name = name.lower()
+    words = re.split(r'([\s//\(\)])', name)
+    words = [word for word in words if word.strip()]
+    
+    if words and words[0] in TRIM_START:
+        words = words[1:]
+        
+    if words and words[-1] in TRIM_END:
+        words = words[:-1]
+    
+    for i, word in enumerate(words):
+        if word in ACRONYMS:
+            words[i] = word.upper()
+            
+        elif word in TRANSLATE:
+            words[i] = TRANSLATE[word]
+            
+        else:
+            if not word[:1].isdigit():
+                words[i] = word.title()
+    
+    formatted = " ".join(words)
+    formatted = re.sub(r"\(\s*(.*?)\s\)", r"(\1)", formatted)
+    formatted = re.sub(r"\s*\(\s*(?=[^()]*$)", " ", formatted.strip())
+    
+    return formatted
+    
+@dataclass(order = True)
+class Stop():
+    '''Data describing an instance of a stop along a `Trip`.'''
+    stop_sequence: int
+    stop_name: str
+    route_id: int
+    stop_ids: list[int] = field(default_factory = list)
+    
+    arrival_time: datetime = None
+    departure_time: datetime = None
+    
+    def __post_init__(self):
+        self.stop_name = format_name(str(self.stop_name))
+    
+    def __str__(self):
+        return f"Route ID: {self.route_id} | Stop ID: {self.stop_ids} | Stop Name: {self.stop_name} | Arriving: {str(self.arrival_time)} | Departing: {str(self.departure_time)}"
     
 @dataclass(order = True)
 class Trip():

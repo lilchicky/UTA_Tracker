@@ -7,7 +7,7 @@ from data_handler import GTFSData
 from enum import Enum, auto
 
 from config import UTA_GTFS_STATIC_URL, LOGGER_NAME
-from routes import Route
+from transit import Route
 
 class DataSource(Enum):
     '''Whether stop data was populated with live or static data, depending on if protobuf data could be read/recieved.'''

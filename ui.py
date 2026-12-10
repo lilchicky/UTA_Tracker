@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import (
     QLabel
 )
 
-from widgets import StopInfoWidget, SearchWidget
+from search_widget import SearchWidget
+from stop_info_widget import StopInfoWidget
 from controller import Controller, DataSource
 from config import LOGGER_NAME
 
